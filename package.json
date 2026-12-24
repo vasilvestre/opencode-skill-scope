@@ -1,6 +1,6 @@
 {
   "name": "@vasilvestre/opencode-skill-scope",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Shows the model only the skills that fit the current project in OpenCode v2.",
   "keywords": [
     "opencode",
@@ -23,7 +23,7 @@
     "test": "node --test index.test.mjs"
   },
   "dependencies": {
-    "@vasilvestre/opencode-plugin-kit": "^0.1.1"
+    "@vasilvestre/opencode-plugin-kit": "^0.2.0"
   },
   "files": [
     "index.js",
