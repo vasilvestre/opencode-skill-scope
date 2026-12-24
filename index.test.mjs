@@ -4,6 +4,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
+import { suggestion } from './suggest.js'
 import plugin, { declaredPatterns, filterList, listedSkills, matcher, projectFiles, userRule, verdict } from './index.js'
 
 const skill = (id, text = 'about') => `  <skill>\n    <id>${id}</id>\n    <name>${id}</name>\n    <description>${text}</description>\n  </skill>`
@@ -114,4 +115,50 @@ test('a session keeps its first decision, a new one looks again', async () => {
 test('an unknown list format is left alone', async () => {
   const ask = await start({ dir: os.tmpdir(), skills: { go: 'never' } })
   for (const text of ['no list', '<available_skills>\n- go: about\n</available_skills>']) assert.equal(await ask(text), text)
+})
+
+test('loads are counted, and the command hands them to the model with the rules', async () => {
+  const dir = project({ 'go.mod': '' })
+  execFileSync('git', ['init', '-q'], { cwd: dir })
+  const home = project({ 'php/SKILL.md': '---\nname: php\nmetadata:\n  workspace-contains: composer.json\n---\n' })
+  const kept = new Map()
+  const hooks = {}
+  let command
+  let sent
+  await plugin.setup({
+    options: { skills: { docs: 'never' }, log: false },
+    location: { directory: dir },
+    skill: { list: async () => ({ data: [{ id: 'php', path: path.join(home, 'php/SKILL.md'), description: 'For PHP' }, { id: 'docs' }, { id: 'git' }] }) },
+    session: { hook: async (name, fn) => void (hooks[name] = fn), prompt: async (input) => void (sent = input) },
+    tool: { hook: async (name, fn) => void (hooks[name] = fn) },
+    command: { transform: async (fn) => fn({ add: (definition) => (command = definition) }) },
+    storage: {
+      get: async (key) => kept.get(key),
+      set: async (key, value) => void kept.set(key, value),
+      // One entry a page, so the paging runs too.
+      scan: async ({ prefix, after = '' }) => {
+        const keys = [...kept.keys()].filter((key) => key.startsWith(prefix) && key > after).sort()
+        return { entries: keys.slice(0, 1).map((key) => ({ key, value: kept.get(key) })), next: keys.length > 1 ? keys[0] : undefined }
+      },
+    },
+  })
+  await hooks.context({ sessionID: 's1', system: [{ text: list('php', 'docs', 'git') }] })
+  const load = (id, status = 'completed') => hooks['execute.after']({ tool: 'skill', sessionID: 's1', status, input: { id } })
+  await load('php')
+  await load('php')
+  await load('git')
+  await load('missing', 'error')
+  await command.execute({ sessionID: 's1', prompt: { text: 'only PHP' }, delivery: 'queue' })
+  assert.equal(sent.sessionID, 's1')
+  assert.match(sent.text, /- php \| \["composer\.json"\] \| 2 loads, 2 while hidden, in skill-scope-\w+ \| For PHP/)
+  assert.match(sent.text, /- docs \| "never" \| 0 loads/)
+  assert.match(sent.text, /- git \| no condition \| 1 loads, 0 while hidden/)
+  assert.match(sent.text, /The user adds: only PHP/)
+  assert.ok(!sent.text.includes('missing'))
+})
+
+test('"never" is suggested only after two weeks of counting', () => {
+  const at = (days) => suggestion({ skills: [], uses: new Map(), since: 0, now: days * 86_400_000 })
+  assert.match(at(3), /No "never": loads are counted for 3 days only/)
+  assert.match(at(14), /"never", in a separate list/)
 })

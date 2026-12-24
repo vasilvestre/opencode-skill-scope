@@ -44,7 +44,7 @@ for s in skills:
 shutil.copytree(here / 'skills', work / 'house')
 plugin = work / 'plugin'
 plugin.mkdir()
-for name in ('index.js', 'package.json'):
+for name in ('index.js', 'suggest.js', 'package.json'):
     shutil.copy(here.parent / name, plugin)
 shutil.copytree(here.parent / 'node_modules', plugin / 'node_modules')
 

@@ -50,6 +50,26 @@ metadata:
 
 Separate several patterns with spaces. One match is enough.
 
+## Let your agent suggest the rules
+
+```text
+/skill-scope
+```
+
+The plugin gives the model your skills, their current rules, and how often each
+one was loaded. The model proposes conditions and says why. It writes them to
+your configuration only after you say yes. You can add a wish:
+`/skill-scope only the Go ones`.
+
+- Loads are counted on your machine, in OpenCode's plugin storage, from the day
+  you install the plugin: skill ID, number, and the names of the last five
+  projects. The names go to your model when you run the command.
+- `"never"` is suggested after 14 days of counting, not before.
+- A skill loaded while hidden is a sign that its rule is too strict. The command
+  points it out.
+- Nothing changes by itself. A hidden skill is loaded less, so a plugin that hid
+  what is little used would prove itself right.
+
 ## Patterns
 
 They follow the `workspaceContains` event of VS Code, from the root of the Git

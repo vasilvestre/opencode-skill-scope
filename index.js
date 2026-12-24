@@ -15,8 +15,10 @@
 
 import { execFile } from 'node:child_process'
 import { readFile } from 'node:fs/promises'
+import { basename } from 'node:path'
 import { promisify } from 'node:util'
 import { makeLogger } from '@vasilvestre/opencode-plugin-kit'
+import { suggestion } from './suggest.js'
 
 const run = promisify(execFile)
 const MAX_SESSIONS = 200
@@ -89,6 +91,31 @@ export function filterList(text, verdicts) {
   return out.replace('</available_skills>', () => `</available_skills>${note}`)
 }
 
+const declaredIn = (file) => (file ? readFile(file, 'utf8').then(declaredPatterns, () => []) : [])
+
+// What the suggestion is based on: how often each skill was loaded, and where.
+async function countLoad(storage, id, project, hidden) {
+  const key = `use/${id}`
+  const use = (await storage.get(key)) ?? { count: 0, hidden: 0, projects: [] }
+  // ponytail: two loads at the same instant can count as one. Fine for a hint.
+  await storage.set(key, {
+    count: use.count + 1,
+    hidden: use.hidden + (hidden ? 1 : 0),
+    projects: [...new Set([...use.projects, project])].slice(-5),
+  })
+}
+
+async function readUses(storage) {
+  const uses = new Map()
+  let after
+  do {
+    const page = await storage.scan({ prefix: 'use/', after })
+    for (const { key, value } of page.entries) uses.set(key.slice('use/'.length), value)
+    after = page.next
+  } while (after)
+  return uses
+}
+
 export default {
   id: 'vasilvestre.opencode-skill-scope',
 
@@ -109,9 +136,7 @@ export default {
       return async (id) => {
         if (!known.has(id)) {
           const rule = userRule(rules, id)
-          const file = rule === undefined && paths.get(id)
-          const declared = file ? await readFile(file, 'utf8').then(declaredPatterns, () => []) : []
-          known.set(id, verdict(rule, declared, files))
+          known.set(id, verdict(rule, rule === undefined ? await declaredIn(paths.get(id)) : [], files))
         }
         return known.get(id)
       }
@@ -135,5 +160,35 @@ export default {
         log('scope', { listed: ids.length, irrelevant: count('irrelevant'), never: count('never'), chars: part.text.length - before })
       }
     })
+
+    if (!ctx.storage || !ctx.command?.transform || !ctx.tool?.hook) return
+    if (!(await ctx.storage.get('since'))) await ctx.storage.set('since', Date.now())
+
+    await ctx.tool.hook('execute.after', async (event) => {
+      const id = event.input?.id
+      if (event.tool !== 'skill' || event.status !== 'completed' || typeof id !== 'string') return
+      const judge = await sessions.get(event.sessionID)
+      const hidden = Boolean(judge && (await judge(id)))
+      if (hidden) log('hidden_load', { skill: id })
+      await countLoad(ctx.storage, id, basename(ctx.location.directory), hidden).catch(() => {})
+    })
+
+    await ctx.command.transform((editor) =>
+      editor.add({
+        name: 'skill-scope',
+        description: 'Suggest which skills to hide in which projects',
+        execute: async ({ sessionID, prompt, delivery }) => {
+          const { data } = await ctx.skill.list()
+          const skills = await Promise.all(
+            data.map(async ({ id, description, path }) => {
+              const declared = await declaredIn(path)
+              return { id, description, condition: userRule(rules, id) ?? (declared.length ? declared : undefined) }
+            }),
+          )
+          const text = suggestion({ skills, uses: await readUses(ctx.storage), since: await ctx.storage.get('since'), note: prompt?.text })
+          await ctx.session.prompt({ sessionID, text, delivery })
+        },
+      }),
+    )
   },
 }

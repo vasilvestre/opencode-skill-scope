@@ -20,6 +20,7 @@
   },
   "files": [
     "index.js",
+    "suggest.js",
     "README.md",
     "LICENSE"
   ],
