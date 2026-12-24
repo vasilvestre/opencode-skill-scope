@@ -1,0 +1,78 @@
+name: Release
+
+# Publishes when the version in package.json is not on npm yet.
+# Bump "version" in the same commit that ships the change.
+# If you forget, this workflow fails instead of publishing a surprise.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.local.outputs.version }}
+      published: ${{ steps.local.outputs.version != steps.published.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+
+      - name: Install
+        run: npm install --no-audit --no-fund
+
+      # Trusted publishing: npm exchanges this job's OIDC token for a
+      # short-lived publish token. A NPM_TOKEN secret would win over it and
+      # fail with a 404.
+      - name: Use the latest npm
+        run: npm install -g npm@latest
+
+      - name: Read the version
+        id: local
+        run: echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+
+      - name: Read the published version
+        id: published
+        run: |
+          set +e
+          version=$(npm view "$(node -p "require('./package.json').name")" version 2>/dev/null)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Skip when already published
+        if: steps.local.outputs.version == steps.published.outputs.version
+        run: echo "Version ${{ steps.local.outputs.version }} is already on npm, nothing to do."
+
+      - name: Test
+        if: steps.local.outputs.version != steps.published.outputs.version
+        run: npm test
+
+      - name: Build
+        if: steps.local.outputs.version != steps.published.outputs.version
+        run: npm run build --if-present
+
+      - name: Publish
+        if: steps.local.outputs.version != steps.published.outputs.version
+        run: npm publish --provenance --access public
+
+  # Apart from the publish job, so that no dependency's install script runs with a token that can write.
+  tag:
+    needs: publish
+    if: needs.publish.outputs.published == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Tag the version and create its GitHub release
+        run: gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$TARGET" --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: v${{ needs.publish.outputs.version }}
+          TARGET: ${{ github.sha }}
