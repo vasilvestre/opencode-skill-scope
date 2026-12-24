@@ -1,0 +1,37 @@
+{
+  "name": "@vasilvestre/opencode-skill-scope",
+  "version": "0.1.0",
+  "description": "Shows the model only the skills that fit the current project in OpenCode v2.",
+  "license": "MIT",
+  "author": {
+    "name": "vasilvestre",
+    "url": "https://github.com/vasilvestre"
+  },
+  "type": "module",
+  "main": "./index.js",
+  "exports": {
+    ".": "./index.js"
+  },
+  "scripts": {
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@vasilvestre/opencode-plugin-kit": "^0.1.1"
+  },
+  "files": [
+    "index.js",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/vasilvestre/opencode-skill-scope.git"
+  },
+  "homepage": "https://github.com/vasilvestre/opencode-skill-scope#readme",
+  "bugs": {
+    "url": "https://github.com/vasilvestre/opencode-skill-scope/issues"
+  }
+}
