@@ -17,7 +17,7 @@ import { execFile } from 'node:child_process'
 import { readFile } from 'node:fs/promises'
 import { basename } from 'node:path'
 import { promisify } from 'node:util'
-import { makeLogger } from '@vasilvestre/opencode-plugin-kit'
+import { makeLogger, makeRollout } from '@vasilvestre/opencode-plugin-kit'
 import { suggestion } from './suggest.js'
 
 const run = promisify(execFile)
@@ -122,6 +122,7 @@ export default {
   async setup(ctx) {
     const rules = ctx.options?.skills ?? {}
     const log = makeLogger('opencode-skill-scope', ctx.options)
+    const isOn = makeRollout('opencode-skill-scope', ctx, log)
     // One decision per session: a list that changes midway breaks the
     // provider's prompt cache.
     const sessions = new Map()
@@ -153,8 +154,11 @@ export default {
       const judge = await sessions.get(event.sessionID)
       const ids = listedSkills(part.text)
       const verdicts = new Map(await Promise.all(ids.map(async (id) => [id, await judge(id)])))
+      // Only a session with something to hide is drawn: the others are the same
+      // with and without the plugin, and would blur the comparison.
+      const on = ![...verdicts.values()].some(Boolean) || (await isOn(event.sessionID))
       const before = part.text.length
-      part.text = filterList(part.text, verdicts)
+      if (on) part.text = filterList(part.text, verdicts)
       if (first) {
         const count = (why) => [...verdicts.values()].filter((v) => v === why).length
         log('scope', { listed: ids.length, irrelevant: count('irrelevant'), never: count('never'), chars: part.text.length - before })
@@ -168,8 +172,10 @@ export default {
       const id = event.input?.id
       if (event.tool !== 'skill' || event.status !== 'completed' || typeof id !== 'string') return
       const judge = await sessions.get(event.sessionID)
-      const hidden = Boolean(judge && (await judge(id)))
-      if (hidden) log('hidden_load', { skill: id })
+      const ruledOut = Boolean(judge && (await judge(id)))
+      // In the control group the skill was listed: a load says nothing about the rule.
+      const hidden = ruledOut && (await isOn(event.sessionID))
+      if (ruledOut) log('hidden_load', { skill: id, hidden })
       await countLoad(ctx.storage, id, basename(ctx.location.directory), hidden).catch(() => {})
     })
 

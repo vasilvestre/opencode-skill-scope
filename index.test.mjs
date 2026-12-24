@@ -19,14 +19,14 @@ function project(files) {
   return dir
 }
 
-async function start({ dir, skills = {}, declared = {} }) {
+async function start({ dir, skills = {}, declared = {}, options = {}, get }) {
   let hook
   const home = project(Object.fromEntries(Object.entries(declared).map(([id, value]) => [`${id}/SKILL.md`, `---\nname: ${id}\nmetadata:\n  workspace-contains: ${value}\n---\nBody\n`])))
   await plugin.setup({
-    options: { skills, log: false },
+    options: { skills, log: false, ...options },
     location: { directory: dir },
     skill: { list: async () => ({ data: Object.keys(declared).map((id) => ({ id, path: path.join(home, id, 'SKILL.md') })) }) },
-    session: { hook: async (_name, fn) => void (hook = fn) },
+    session: { hook: async (_name, fn) => void (hook = fn), get },
   })
   return async (text, sessionID = 's1') => {
     const event = { sessionID, system: [{ type: 'text', text: 'Rules.' }, { type: 'text', text }] }
@@ -110,6 +110,25 @@ test('a session keeps its first decision, a new one looks again', async () => {
   fs.writeFileSync(path.join(dir, 'go.mod'), '')
   assert.equal(await ask(list('go', 'git')), first)
   assert.deepEqual(listedSkills(await ask(list('go', 'git'), 's2')), ['go', 'git'])
+})
+
+test('a rollout filters its share of the sessions, and draws only those with something to hide', async () => {
+  const dir = project({ 'a.txt': '' })
+  const log = path.join(dir, 'metrics.jsonl')
+  const parents = { child: 'parent' }
+  const get = async ({ sessionID }) => ({ id: sessionID, parentID: parents[sessionID] })
+  const events = () => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n').map((line) => JSON.parse(line)) : []).filter((e) => e.event === 'rollout')
+
+  const off = await start({ dir, skills: { docs: 'never' }, options: { rollout: 0, log }, get })
+  assert.equal(await off(list('docs', 'git')), list('docs', 'git'))
+  await off(list('git'), 'nothing-to-hide')
+  assert.deepEqual(events().map((e) => [e.sessionID, e.on]), [['s1', false]])
+
+  const half = await start({ dir, skills: { docs: 'never' }, options: { rollout: 50, log }, get })
+  const shown = async (id) => listedSkills(await half(list('docs', 'git'), id)).length
+  const counts = await Promise.all(Array.from({ length: 60 }, (_, i) => shown(`s${i}`)))
+  assert.deepEqual([...new Set(counts)].sort(), [1, 2])
+  assert.equal(await shown('child'), await shown('parent'))
 })
 
 test('an unknown list format is left alone', async () => {

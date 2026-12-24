@@ -96,6 +96,21 @@ Files that Git ignores do not count. New files do.
 | --- | --- | --- |
 | `skills` | `{}` | Skill ID or glob, to a pattern, a list of patterns, `"always"` or `"never"`. An exact ID wins over a glob, and the last matching glob wins. |
 | `log` | `false` | `true` writes to the shared metrics file, a string writes to that file. |
+| `rollout` | none | Percentage of the sessions that get the plugin, from 0 to 100. See below. |
+
+## Compare with and without
+
+```jsonc
+"options": { "log": true, "rollout": 50 }
+```
+
+Half of your sessions keep the full list, the other half get the filtered one. A
+session keeps its group, and its subagents and forks follow it. Only sessions
+where a skill would be hidden are drawn: elsewhere the plugin changes nothing.
+
+`node measure.mjs --rollout`, in
+[not-oh-my-opencode](https://github.com/vasilvestre/not-oh-my-opencode), compares
+the two groups.
 
 ## Behaviour
 
