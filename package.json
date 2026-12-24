@@ -1,7 +1,14 @@
 {
   "name": "@vasilvestre/opencode-skill-scope",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Shows the model only the skills that fit the current project in OpenCode v2.",
+  "keywords": [
+    "opencode",
+    "opencode-plugin",
+    "skills",
+    "agent-skills",
+    "context"
+  ],
   "license": "MIT",
   "author": {
     "name": "vasilvestre",
