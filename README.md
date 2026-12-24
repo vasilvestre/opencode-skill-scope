@@ -1,6 +1,11 @@
 # opencode-skill-scope
 
+[![CI](https://github.com/vasilvestre/opencode-skill-scope/actions/workflows/ci.yml/badge.svg)](https://github.com/vasilvestre/opencode-skill-scope/actions/workflows/ci.yml)
+
 Shows the model only the skills that fit the current project, in OpenCode v2.
+
+> **Experimental.** Tested with one model and four small projects. The name of the
+> `workspace-contains` key may change if OpenCode or Agent Skills adopt one.
 
 OpenCode announces every installed skill in every request: the PHP ones in a Go
 project, the Word ones everywhere. This plugin takes out the ones that do not
