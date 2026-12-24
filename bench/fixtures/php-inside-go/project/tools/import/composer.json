@@ -1,0 +1,6 @@
+{
+    "name": "kestrel/orders",
+    "type": "library",
+    "require": { "php": ">=8.2" },
+    "autoload": { "psr-4": { "Kestrel\\Orders\\": "src/" } }
+}

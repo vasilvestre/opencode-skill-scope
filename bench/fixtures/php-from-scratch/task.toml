@@ -1,0 +1,17 @@
+schema_version = "1.1"
+
+[task]
+name = "skill-scope/php-from-scratch"
+description = "No composer.json yet: the PHP skill is hidden and the model must load it by ID."
+
+[agent]
+timeout_sec = 600.0
+
+[verifier]
+timeout_sec = 120.0
+
+[environment]
+docker_image = "skill-scope/php-from-scratch:1"
+cpus = 1
+memory_mb = 2048
+allow_internet = true

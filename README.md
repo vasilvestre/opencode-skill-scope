@@ -6,6 +6,10 @@ OpenCode announces every installed skill in every request: the PHP ones in a Go
 project, the Word ones everywhere. This plugin takes out the ones that do not
 fit. A hidden skill still loads when you name it.
 
+Measured with 92 skills on four small projects: the first request is 38% smaller,
+and the model still found the right skill in 20 trials of 20, hidden or not. See
+the [benchmark](bench/README.md), with what it does not prove.
+
 ## Install
 
 ```jsonc

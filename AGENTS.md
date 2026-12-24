@@ -10,3 +10,6 @@ One file, `index.js`: an OpenCode v2 `context` hook that edits the
 - A skill may say where it is relevant, never that it is recommended.
 - Commit subjects: imperative, 72 characters or fewer, no trailing period.
   No em dashes in prose.
+- `bench/` proves the behaviour with a real model, through pearl. Run it again after
+  a change to the note or to the format of the list. `bench/.work/` describes your
+  own machine: never commit it.
