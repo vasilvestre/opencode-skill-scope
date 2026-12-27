@@ -6,6 +6,8 @@ Shows the model only the skills that fit the current project, in OpenCode v2.
 
 This project is not built by the OpenCode team and is not affiliated with it in any way.
 
+Only OpenCode v2 is supported. OpenCode v1 is not.
+
 > **Experimental.** Tested with one model and four small projects. The name of the
 > `workspace-contains` key may change if OpenCode or Agent Skills adopt one.
 
